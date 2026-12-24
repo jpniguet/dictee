@@ -1,0 +1,32 @@
+MOTIF D'HOSPITALISATION
+Bilan d'une ophtalmoplégie internucléaire droite.
+ANTÉCÉDENTS MÉDICAUX ET CHIRURGICAUX
+- HTA, dyslipidémie, SAOS appareillé, DNID, BPCO post-tabagique (30 PA)
+- Thyroïdite de Hashimoto ; syndrome de Gougerot-Sjögren ; maladie de Basedow
+- Pas d'ATCD familial de SEP. Allergie : Pénicilline, Bactrim
+TRAITEMENT À L'ENTRÉE
+Bisoprolol 2,5 mg 1-0-0 ; Atorvastatine 40 mg ; Levothyrox 75 µg ; Ozempic ; Metformine 1000 mg x 3/j ; Xarelto 20 mg ; Venlafaxine LP 75 mg ; Prégabaline
+HISTOIRE DE LA MALADIE
+Diplopie binoculaire horizontale d'installation subaiguë, puis dysesthésies des quatre membres. Signe d'Uhthoff. Phénomène de Lhermitte.
+EXAMEN CLINIQUE
+Constantes : TA 13/07, FC 68/min, T 36,8 °C, SpO2 98 % AA, EVA 0/10, Glasgow 15/15, poids 72,5 kg, taille 1,68 m, IMC 25,7.
+Neurologique : Vigilance normale. Orientation temporo-spatiale correcte. Pas de syndrome méningé. Force motrice cotée à 5/5. ROT vifs et diffusés aux 4 membres. Signe de Babinski bilatéral. Signe de Hoffmann à droite. Hypopallesthésie des MI à 4/8. Romberg positif non latéralisé. Épreuve de Mingazzini tenue. Barré tenu.
+Paires crâniennes : OIN droite, Marcus Gunn gauche. Pas de paralysie faciale. Weber indifférent, Rinne positif.
+EDSS : 3.0 (FP 3, FCb 1, FS 2). Score de Rankin modifié : 1. MoCA 27/30. SDMT 48. NIHSS 2. 25-FW 5,2 s. 9-HPT 21 s.
+EXAMENS COMPLÉMENTAIRES
+Biologie : NFS : Hb 13,4 g/dL, Leucocytes 7,2 G/L, Lymphocytes 1,8 G/L, Plaquettes 245 G/L. Ionogramme normal. CRP < 3 mg/L. TSH 1,8 mUI/L. Vitamine D 18 ng/mL, Vitamine B12 normale, Folates normaux.
+Sérologies : VIH, VHB, VHC, Syphilis (TPHA-VDRL), Lyme négatives. VZV IgG positives. JC virus : index 0,32. Quantiféron négatif.
+Bilan auto-immun : AAN 1/160 moucheté, Anti-ADN négatifs, ANCA négatifs, Anti-SSA, Anti-SSB négatifs, ECA normale. Anti-AQP4 et anti-MOG négatifs (cell-based assay).
+LCS : aspect eau de roche, 8 éléments/mm3 dont 95 % de lymphocytes, 0 hématie, Protéinorachie 0,42 g/L, Glycorachie 3,4 mmol/L, Lactates 1,6 mmol/L. Index IgG 0,92. Présence de 6 bandes oligoclonales surnuméraires. Kappa libres élevées. Cytologie : absence de cellules atypiques.
+IRM cérébrale 3T (FLAIR, T1, T2*, Diffusion, T1 Gadolinium, SWI, DIR) : Lésions en hypersignal FLAIR périventriculaires, juxtacorticales et infratentorielles, remplissant les critères de dissémination dans l'espace. Prise de contraste nodulaire du faisceau longitudinal médial. Black holes. Score de Fazekas 1. Absence d'anomalie des polygones de Willis.
+IRM médullaire : Hypersignal T2 STIR en regard de C4-C5 et de T8. Protrusion discale L4-L5, Modic 2.
+PEV : P100 allongée à gauche. OCT : RNFL 78 µm. EMG : VCM normales, ENMG sans argument pour un Guillain-Barré. EEG : rythme alpha à 9 Hz. ETT : FEVG 62 %. Doppler TSA : plaque athéromateuse non sténosante du bulbe carotidien.
+ÉVOLUTION DANS LE SERVICE
+Bolus de Méthylprednisolone 1 g IV par jour pendant 3 jours sous couverture gastrique (Pantoprazole). Bonne tolérance. Glycémies capillaires entre 1,20 et 2,10 g/L ; insuline rapide selon protocole. Kinésithérapie motrice. Évaluation par l'Orthophoniste et l'Ergothérapeute.
+Annonce diagnostique faite par le médecin. Discussion en RCP SEP : proposition d'un traitement de haute efficacité (Ocrélizumab ou Natalizumab). Mise à jour vaccinale (Pneumocoque, Hépatite B, dTP, Grippe, Covid-19).
+CONCLUSION
+Sclérose en Plaques récurrente-rémittente (critères de McDonald 2017). Diagnostics différentiels écartés : NMOSD, MOGAD, neurosarcoïdose, Neuro-Behçet, Susac.
+TRAITEMENT DE SORTIE
+Prednisone non poursuivie. Pantoprazole 20 mg pendant 7 jours. Cholécalciférol 100 000 UI par mois. Paracétamol 1 g si besoin.
+Transmissions IDE : Patiente autonome pour les AVQ. Pansement de PL propre. Pas de Céphalée posturale. Diurèse conservée, Bladder scan 80 mL. Selles : Bristol 4. Norton 20/20. Braden 23. A bien mangé à midi. Douleur : 2/10. KTP retiré. BU négative. Dextro 1,12.
+Médicaments administrés : Solumédrol 1 g, Inexium 20 mg, Diffu-K, Kaléorid, Lovenox 4000 UI, Doliprane, Smecta.

@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- La page ne peut contacter aucun serveur : connect-src 'none', aucun script ni ressource externe. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src '%%EMPREINTE%%'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Pseudonymiseur de dossiers</title>
+<!-- Listes de mots embarquées : origines et licences dans src/LICENCES.txt. -->
+<style>
+:root{color-scheme:light dark;
+  --fond:light-dark(#eef2f3,#10171b);--carte:light-dark(#fff,#182126);--creux:light-dark(#f5f8f8,#131b20);
+  --encre:light-dark(#15232b,#e3eaed);--doux:light-dark(#52646e,#9db0b9);--trait:light-dark(#d3dde0,#2d3a41);
+  --accent:light-dark(#0b5a66,#7ccbd6);--sur-accent:light-dark(#fff,#0c2127);
+  --alerte:light-dark(#8a5200,#f2bd62);--erreur:light-dark(#a8261c,#ff9d92);--bon:light-dark(#1c6b41,#7fd0a2);
+  --m-patient:light-dark(#cfe8eb,#1d4a52);--m-date:light-dark(#dde2f8,#303a66);--m-qui:light-dark(#ecdff3,#4a3358);--m-lieu:light-dark(#e0ebd3,#37492a);--m-num:light-dark(#e2e6e8,#3b464c);--m-doute:light-dark(#ffe6ad,#5c4413)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fond);color:var(--encre);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:38px;padding:7px 14px;border:1px solid var(--trait);border-radius:6px;background:var(--carte)}
+button:hover:not(:disabled){border-color:var(--accent)}
+button:disabled{cursor:not-allowed;opacity:.55}
+button.fort{background:var(--accent);border-color:var(--accent);color:var(--sur-accent);font-weight:600}
+button.nu{border-color:transparent;background:none;color:var(--accent);padding:4px 8px;min-height:32px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input,select,textarea{width:100%;min-height:38px;padding:7px 10px;border:1px solid var(--trait);border-radius:6px;background:var(--carte)}
+input[type=checkbox]{width:auto;min-height:0}
+textarea{resize:vertical;line-height:1.55}
+h1{font-size:17px;margin:0}h2{font-size:16px;margin:0 0 12px}h3{font-size:14px;margin:0 0 8px}
+[hidden]{display:none!important}
+.aide{color:var(--doux);font-size:13px;margin:0}
+
+header{background:var(--carte);border-bottom:1px solid var(--trait);padding:12px clamp(14px,3vw,36px) 0}
+.haut{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+.actions{display:flex;flex-wrap:wrap;gap:4px}
+nav{display:flex;gap:4px;margin-top:10px;overflow-x:auto}
+nav button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:9px 14px;color:var(--doux);white-space:nowrap}
+nav button[aria-current=step]{color:var(--encre);border-bottom-color:var(--accent);font-weight:600}
+nav .pastille{display:inline-block;margin-left:6px;padding:0 7px;border-radius:9px;background:var(--m-doute);color:var(--encre);font-size:12px;font-weight:600}
+main{padding:20px clamp(14px,3vw,36px) 48px;max-width:1500px;margin:auto}
+.grille{display:grid;gap:18px;align-items:start}
+@media(min-width:960px){#e1 .grille{grid-template-columns:330px minmax(0,1fr)}#e2 .grille{grid-template-columns:minmax(0,1fr) 390px}#e3 .grille{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
+  #e2 aside{position:sticky;top:14px;max-height:calc(100vh - 28px);overflow:auto}}
+.carte{background:var(--carte);border:1px solid var(--trait);border-radius:8px;padding:18px;min-width:0}
+aside .carte+.carte{margin-top:18px}
+.champs{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.champs label{font-size:13px;color:var(--doux);min-width:0}.champs label>*{display:block;margin-top:3px;font-size:15px;color:var(--encre)}
+.champs .large{grid-column:1/-1}
+input.faux{border-color:var(--erreur)}
+.doc{border:1px solid var(--trait);border-radius:8px;background:var(--creux);padding:12px;margin-bottom:12px}
+.doc-tete{display:flex;gap:8px;margin-bottom:8px}.doc-tete input{max-width:340px}
+.doc textarea{min-height:160px;max-height:70vh;field-sizing:content}
+.barre{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.barre .pousse{margin-left:auto}
+.bascule{display:inline-flex;border:1px solid var(--trait);border-radius:6px;overflow:hidden}
+.bascule button{border:0;border-radius:0}.bascule button[aria-pressed=true]{background:var(--accent);color:var(--sur-accent)}
+
+.vue h3{margin:20px 0 6px;color:var(--doux);font-weight:600}.vue h3:first-child{margin-top:0}
+.vue pre{margin:0;font:inherit;line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere}
+.m{border:0;border-radius:4px;padding:1px 4px;margin:0;min-height:0;font:inherit;line-height:1.45;color:inherit;background:var(--m-num);cursor:pointer;text-align:left;white-space:pre-wrap;user-select:text}
+.m.PATIENT{background:var(--m-patient);font-weight:600}.m.DATE,.m.AGE{background:var(--m-date)}.m.SOIGNANT,.m.PERSONNE{background:var(--m-qui)}.m.LIEU{background:var(--m-lieu)}
+.m.doute{background:var(--m-doute);outline:1px dashed var(--alerte);outline-offset:-1px}
+.question{border-top:1px solid var(--trait);padding:11px 0}
+.question:first-child{border-top:0;padding-top:0}
+.question b{overflow-wrap:anywhere}.question .extrait{font-size:13px;color:var(--doux);margin:2px 0 8px;overflow-wrap:anywhere}
+.question .choix{display:flex;gap:6px}.question select{width:auto;flex:1;min-width:0}
+table{border-collapse:collapse;width:100%}
+.corr td{padding:4px 0;vertical-align:middle;border-top:1px solid var(--trait)}.corr td:first-child{font-size:12px;padding-right:10px;overflow-wrap:anywhere;width:49%}
+.corr input{min-height:32px;padding:4px 8px}
+.corr small{display:block;color:var(--doux)}
+.bulle{position:absolute;z-index:9;width:min(310px,calc(100vw - 24px));background:var(--carte);border:1px solid var(--accent);border-radius:8px;padding:12px;box-shadow:0 8px 26px rgb(0 0 0/.2)}
+.bulle p{margin:0 0 8px}.bulle .choix{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#lettre{min-height:46vh}
+#rendu{font:16px/1.6 Charter,"Bitstream Charter",Cambria,Georgia,serif;overflow-wrap:anywhere;min-height:200px}
+#rendu h1,#rendu h2,#rendu h3,#rendu h4{font:inherit;font-weight:700;margin:16px 0 4px}#rendu h1{font-size:19px}#rendu p{margin:0 0 10px}#rendu ul,#rendu ol{margin:0 0 10px;padding-left:24px}
+#rendu table{margin:0 0 12px;font-size:15px}#rendu td,#rendu th{border:1px solid var(--trait);padding:4px 8px;text-align:left}
+#rendu mark{border-radius:3px;padding:0 2px;color:inherit;background:var(--m-patient)}
+#rendu mark.inconnue{background:var(--erreur);color:var(--carte)}#rendu mark.completer,#rendu mark.nombre,#rendu mark.date{background:var(--m-doute);outline:1px dashed var(--alerte)}
+.constats{list-style:none;margin:0 0 14px;padding:0}.constats>li{padding:7px 0 7px 14px;border-left:4px solid var(--trait);margin-bottom:6px}
+.constats .erreur{border-color:var(--erreur)}.constats .alerte{border-color:var(--alerte)}.constats .bon{border-color:var(--bon)}
+details summary{cursor:pointer;color:var(--accent)}
+#info{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--encre);color:var(--carte);padding:10px 16px;border-radius:6px;max-width:90vw;z-index:20}
+</style>
+</head>
+<body>
+<header>
+  <div class="haut">
+    <div><h1>Pseudonymiseur de dossiers</h1><p class="aide">Tout reste dans ce navigateur : la page n'a accès à aucun serveur.</p></div>
+    <div class="actions"><button class="nu" id="ouvrir">Ouvrir un dossier</button><button class="nu" id="enregistrer">Enregistrer le dossier</button><button class="nu" id="nouveau">Nouveau dossier</button></div>
+    <input type="file" id="fichier" accept=".json" hidden>
+  </div>
+  <nav aria-label="Étapes">
+    <button data-etape="1">1. Dossier</button>
+    <button data-etape="2">2. Contrôle<span class="pastille" id="pastille" hidden></span></button>
+    <button data-etape="3">3. Courrier</button>
+  </nav>
+</header>
+<main>
+  <section id="e1"><div class="grille">
+    <div class="carte">
+      <h2>Patient</h2>
+      <div class="champs" id="identite">
+        <label>Civilité<select name="civilite"><option value=""></option><option>Mme</option><option>M.</option></select></label>
+        <label>Date de naissance<input name="ddn" placeholder="12/03/1980" autocomplete="off"></label>
+        <label class="large">Nom<input name="nom" autocomplete="off" spellcheck="false"></label>
+        <label class="large">Nom de naissance, si différent<input name="nomNaissance" autocomplete="off" spellcheck="false"></label>
+        <label class="large">Prénom<input name="prenoms" autocomplete="off" spellcheck="false"></label>
+        <label>Entrée<input name="entree" placeholder="04/02/2026" autocomplete="off"></label>
+        <label>Sortie<input name="sortie" placeholder="10/02/2026" autocomplete="off"></label>
+        <label class="large">IPP, numéro de séjour<input name="numeros" autocomplete="off" spellcheck="false"></label>
+        <label class="large">Autres mots à masquer, un par ligne<textarea name="autres" rows="3" spellcheck="false"></textarea></label>
+      </div>
+      <p class="aide" style="margin-top:12px">La date d'entrée sert de J0 : Claude verra les délais, pas les dates.</p>
+    </div>
+    <div>
+      <div class="carte">
+        <h2>Documents du séjour</h2>
+        <div id="docs"></div>
+        <div class="barre" style="margin:0"><button id="ajouter">Ajouter un document</button><button class="nu" id="exemple">Charger un exemple fictif</button><button class="fort pousse" id="lancer">Pseudonymiser</button></div>
+      </div>
+    </div>
+  </div></section>
+
+  <section id="e2" hidden><div class="grille">
+    <div class="carte">
+      <div class="barre">
+        <span class="bascule"><button id="vOrigine" aria-pressed="true">Texte d'origine</button><button id="vEnvoi" aria-pressed="false">Texte pour Claude</button></span>
+        <button class="fort pousse" id="copier">Copier pour Claude</button>
+      </div>
+      <p class="aide" id="consigne" style="margin-bottom:14px">Cliquez sur un mot surligné pour le corriger. Sélectionnez un passage oublié pour le masquer.</p>
+      <div class="vue" id="vue"></div>
+    </div>
+    <aside>
+      <div class="carte"><h2 id="titreDoutes">À vérifier</h2><div id="doutes"></div></div>
+      <div class="carte"><h2>Correspondances</h2><p class="aide" style="margin-bottom:8px">La colonne de droite est ce qui apparaîtra dans le courrier.</p>
+        <label class="aide">Dates dans le courrier<select id="formatDate" style="margin:3px 0 10px"><option value="numerique">12/03/2026</option><option value="lettres">12 mars 2026</option></select></label>
+        <table class="corr"><tbody id="corr"></tbody></table></div>
+    </aside>
+  </div></section>
+
+  <section id="e3" hidden><div class="grille">
+    <div class="carte"><h2>Réponse de Claude</h2><textarea id="lettre" spellcheck="false" placeholder="Collez ici le courrier rédigé par Claude, avec ses balises."></textarea></div>
+    <div class="carte">
+      <div class="barre"><h2 style="margin:0">Courrier réidentifié</h2><button class="pousse" id="copierTexte">Copier en texte simple</button><button class="fort" id="copierMise">Copier avec la mise en forme</button></div>
+      <ul class="constats" id="constats"></ul>
+      <div id="rendu"></div>
+    </div>
+  </div></section>
+</main>
+<div id="info" role="status" hidden></div>
+<script type="application/octet-stream" id="lexiques">%%LEXIQUES%%</script>
+<script type="module">%%SCRIPT%%</script>
+</body>
+</html>

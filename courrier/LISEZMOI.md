@@ -9,8 +9,8 @@ Une page unique, `pseudonymiseur.html`, qui remplace les données identifiantes 
 
 ## Pour chaque patient
 
-1. **Dossier** : saisir l'identité et les dates de séjour, coller les notes, cliquer sur « Pseudonymiser ».
-2. **Contrôle** : traiter les mots en attente, relire, puis « Copier pour Claude ».
+1. **Notes** : coller les notes, cliquer sur « Pseudonymiser ». Rien d'autre à saisir.
+2. **Contrôle** : vérifier l'encadré « Patient repéré » (nom, naissance, dates du séjour) et le corriger au besoin, traiter les mots en attente, relire, puis « Copier pour Claude ».
 3. Coller dans une nouvelle conversation du projet, puis copier la réponse.
 4. **Courrier** : coller la réponse. Les vraies données reviennent, et la page signale les balises inconnues, les nombres absents des notes et les passages à compléter.
 
@@ -19,6 +19,7 @@ Le dossier disparaît à la fermeture de l'onglet. « Enregistrer le dossier » 
 ## Limites
 
 - Le repérage est automatique mais pas infaillible : la relecture avant copie reste nécessaire.
+- Le patient est déduit du contexte. S'il est confondu avec un proche, les deux restent masqués, mais les balises sont inversées : corriger l'encadré « Patient repéré ».
 - Un texte sans nom peut encore désigner quelqu'un par son histoire (métier rare, événement local).
 - La page accepte du texte collé, pas de PDF ni de document scanné.
 

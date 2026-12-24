@@ -13,7 +13,8 @@ function el(nom, props = {}, ...enfants) {
 }
 let tInfo; function info(t) { $('info').textContent = t; $('info').hidden = false; clearTimeout(tInfo); tInfo = setTimeout(() => { $('info').hidden = true; }, 3800); }
 
-const vierge = () => ({ identite: {}, docs: [{ id: 1, titre: TITRES[0], texte: '' }], ignorer: [], masquer: [], valeurs: {}, registre: nouveauRegistre(), lettre: '', formatDate: 'numerique', etape: 1 });
+// identite : ce que le médecin a corrigé ; auto : ce qui est repéré dans les notes.
+const vierge = () => ({ identite: {}, auto: {}, docs: [{ id: 1, titre: TITRES[0], texte: '' }], ignorer: [], masquer: [], valeurs: {}, registre: nouveauRegistre(), lettre: '', formatDate: 'numerique', etape: 1 });
 let D = vierge(), lex = null, R = null, vue = 'origine';
 // Le stockage peut être refusé (fichier ouvert depuis un téléphone) : tout accès passe par ces deux fonctions.
 const stock = (o, k, d) => { try { return JSON.parse(window[o].getItem(k)) ?? d; } catch { return d; } };
@@ -29,39 +30,59 @@ async function chargerLexiques() {
 
 /* ---------- Étape 1 ---------- */
 function afficherDossier() {
-  for (const c of $('identite').querySelectorAll('[name]')) c.value = D.identite[c.name] || '';
   $('docs').replaceChildren(...D.docs.map((d) => el('div', { classe: 'doc' },
     el('div', { classe: 'doc-tete' },
       el('input', { value: d.titre, 'aria-label': 'Nature du document', oninput: (e) => { d.titre = e.target.value; garder(); } }),
       D.docs.length > 1 ? el('button', { classe: 'nu', textContent: 'Retirer', onclick: () => { D.docs = D.docs.filter((x) => x !== d); R = null; garder(); afficherDossier(); } }) : null),
     el('textarea', { value: d.texte, spellcheck: false, placeholder: 'Collez le texte ici.', 'aria-label': 'Texte : ' + d.titre, oninput: (e) => { d.texte = e.target.value; R = null; garder(); } }))));
-  controlerDates();
 }
-function controlerDates() { for (const n of ['ddn', 'entree', 'sortie']) { const c = $('identite').querySelector(`[name=${n}]`); c.classList.toggle('faux', !!c.value.trim() && !lireDate(c.value)); } }
-$('identite').addEventListener('input', (e) => {
-  D.identite[e.target.name] = e.target.value; R = null;
-  // L'identité commande les balises : on repart d'une numérotation neuve.
-  if (D.registre.fige) { D.registre = nouveauRegistre(); D.aRecopier = true; }
-  garder(); controlerDates();
-});
 $('ajouter').onclick = () => { D.docs.push({ id: Math.max(0, ...D.docs.map((d) => d.id)) + 1, titre: TITRES[Math.min(D.docs.length, TITRES.length - 1)], texte: '' }); garder(); afficherDossier(); $('docs').lastChild.querySelector('textarea').focus(); };
-$('lancer').onclick = () => {
-  const mauvaises = $('identite').querySelectorAll('.faux'); if (mauvaises.length) { mauvaises[0].focus(); return info('Date non reconnue. Format attendu : 12/03/2026.'); }
-  if (!D.docs.some((d) => d.texte.trim())) return info('Collez au moins un document.');
-  if (!(D.identite.nom || '').trim()) { $('identite').querySelector('[name=nom]').focus(); return info('Renseignez le nom du patient : c’est ce qui garantit son masquage.'); }
-  aller(2);
-};
+$('lancer').onclick = () => { if (D.docs.some((d) => d.texte.trim())) aller(2); else info('Collez au moins un document.'); };
 
 /* ---------- Analyse ---------- */
 function calculer() {
   if (!lex) return false;
-  R = analyser(D.docs, D.identite, { ignorer: new Set(D.ignorer), masquer: D.masquer }, D.registre, lex, { formatDate: D.formatDate, toujoursIgnorer: motsVisibles() });
+  const trouve = detecterIdentite(D.docs, lex), contient = (nom) => D.docs.some((d) => plier(d.texte).includes(plier(nom)));
+  if (D.registre.fige) {
+    // Les notes d'un autre patient ont remplacé les précédentes : on repart de zéro.
+    if (D.auto.nom && D.identite.nom == null && trouve.nom && !contient(D.auto.nom)) { Object.assign(D, { identite: {}, valeurs: {}, ignorer: [], masquer: [], registre: nouveauRegistre(), lettre: '' }); info('Autre patient repéré : la correspondance repart de zéro.'); }
+    // Sinon, après une copie, l'identité repérée ne bouge plus ; seuls les blancs se complètent.
+    else for (const [k, v] of Object.entries(D.auto)) if (v) trouve[k] = v;
+  }
+  D.auto = trouve;
+  R = analyser(D.docs, { ...D.auto, ...D.identite }, { ignorer: new Set(D.ignorer), masquer: D.masquer }, D.registre, lex, { formatDate: D.formatDate, toujoursIgnorer: motsVisibles() });
   for (const e of R.entrees) if (D.valeurs[e.cle] != null) { e.valeur = D.valeurs[e.cle]; e.modifiee = true; }
   const n = R.douteux.length; $('pastille').hidden = !n; $('pastille').textContent = n;
   garder(); return true;
 }
 
 /* ---------- Étape 2 ---------- */
+const CHAMPS_DATE = ['ddn', 'entree', 'sortie'];
+function afficherIdentite() {
+  const id = { ...D.auto, ...D.identite }, champ = (n) => $('identite').querySelector(`[name=${n}]`);
+  for (const c of $('identite').querySelectorAll('[name]')) if (c !== document.activeElement) c.value = id[c.name] || '';
+  for (const n of CHAMPS_DATE) champ(n).classList.toggle('faux', !!champ(n).value.trim() && !lireDate(champ(n).value));
+  const L = [], p = (t, classe = '') => L.push(el('p', { classe, textContent: t })), age = R.identite.age, sexe = id.civilite === 'M.' ? 'né' : id.civilite === 'Mme' ? 'née' : 'né(e)';
+  const qui = [id.civilite, id.prenoms, id.nom].filter(Boolean).join(' ');
+  if (id.nom) L.push(el('p', {}, el('b', { textContent: qui }), id.nomNaissance ? `, née ${id.nomNaissance}` : ''));
+  if (id.ddn || age != null) p([id.ddn && `${sexe[0].toUpperCase() + sexe.slice(1)} le ${id.ddn}`, age != null && `${age} ans`].filter(Boolean).join(', '));
+  if (id.entree || id.sortie) p([id.entree && `Entrée le ${id.entree}`, id.sortie && `sortie le ${id.sortie}`].filter(Boolean).join(', ').replace(/^s/, 'S'));
+  if (!id.nom) p("Aucun nom de patient repéré. S'il figure dans les notes, indiquez-le ci-dessous.", 'manque');
+  if (!id.entree) p("Date d'entrée non trouvée : Claude ne verra pas les délais entre les événements.", 'manque');
+  else if (id.entreeEstimee && D.identite.entree == null) p("Date d'entrée déduite de la première date des notes : à confirmer.", 'manque');
+  $('resume').replaceChildren(...L); $('reprendre').hidden = !Object.keys(D.identite).some((k) => k !== 'autres');
+}
+function identiteModifiee() {
+  // L'identité commande les balises : après une copie, on repart d'une numérotation neuve.
+  if (D.registre.fige) { D.registre = nouveauRegistre(); D.aRecopier = true; }
+  refaire();
+}
+$('identite').addEventListener('change', (e) => {
+  D.identite[e.target.name] = e.target.value;
+  if (CHAMPS_DATE.includes(e.target.name) && e.target.value.trim() && !lireDate(e.target.value)) info('Date non reconnue. Format attendu : 12/03/2026.');
+  identiteModifiee();
+});
+$('reprendre').onclick = () => { D.identite = D.identite.autres ? { autres: D.identite.autres } : {}; identiteModifiee(); };
 function afficherControle() {
   fermerBulle(); if (!calculer()) return;
   const par = new Map(R.entrees.map((e) => [e.jeton, e])), envoi = vue === 'envoi';
@@ -77,7 +98,7 @@ function afficherControle() {
     pre.append(d.texte.slice(i));
     return [el('h3', { textContent: d.titre || 'Document' }), pre];
   }));
-  afficherDoutes(); afficherCorrespondances();
+  afficherIdentite(); afficherDoutes(); afficherCorrespondances();
   const n = R.douteux.length;
   $('copier').classList.toggle('fort', !n); $('copier').textContent = n ? `${n} point${n > 1 ? 's' : ''} à vérifier avant de copier` : 'Copier pour Claude';
 }
@@ -226,11 +247,11 @@ $('copierMise').onclick = async () => { const n = miseEnForme(S.segments, false)
 function aller(n) {
   D.etape = n; fermerBulle(); for (const k of [1, 2, 3]) $('e' + k).hidden = k !== n;
   for (const b of document.querySelectorAll('nav button')) { if (+b.dataset.etape === n) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); }
-  if (n === 1) afficherDossier(); if (n === 2) { $('formatDate').value = D.formatDate; afficherControle(); document.querySelector('aside').scrollTop = 0; } if (n === 3) afficherCourrier();
+  if (n === 1) afficherDossier(); if (n === 2) { $('formatDate').value = D.formatDate; afficherControle(); document.querySelector('aside').scrollTop = 0; $('corriger').open = !R?.identite.nom; } if (n === 3) afficherCourrier();
   garder(); scrollTo(0, 0);
 }
 document.querySelector('nav').onclick = (e) => { const b = e.target.closest('button'); if (b) aller(+b.dataset.etape); };
-const rempli = () => D.docs.some((d) => d.texte.trim()) || Object.values(D.identite).some((v) => v && v.trim());
+const rempli = () => D.docs.some((d) => d.texte.trim());
 $('nouveau').onclick = () => { if (rempli() && !confirm('Effacer ce dossier et sa table de correspondance ? Un courrier non réidentifié ne pourra plus l’être.')) return; D = vierge(); R = null; $('pastille').hidden = true; aller(1); };
 $('enregistrer').onclick = () => {
   const a = el('a', { href: URL.createObjectURL(new Blob([JSON.stringify({ format: 'pseudonymiseur-1', dossier: D })], { type: 'application/json' })), download: `dossier-${new Date().toISOString().slice(0, 16).replace(/[T:]/g, '-')}.json` });
@@ -244,10 +265,9 @@ $('fichier').onchange = async (e) => {
 };
 $('exemple').onclick = () => {
   if (rempli() && !confirm('Remplacer le dossier en cours par l’exemple ?')) return;
-  D = { ...vierge(), ...EXEMPLE, identite: { ...EXEMPLE.identite }, docs: EXEMPLE.docs.map((d) => ({ ...d })) }; R = null; aller(1);
+  D = { ...vierge(), docs: EXEMPLE.docs.map((d) => ({ ...d })) }; R = null; aller(1);
 };
 const EXEMPLE = {
-  identite: { civilite: 'Mme', nom: 'PETIT', nomNaissance: 'Leroy', prenoms: 'Claire', ddn: '12/03/1980', entree: '04/02/2026', sortie: '09/02/2026', numeros: '8001234567' },
   docs: [
     { id: 1, titre: 'Observation médicale', texte: `Mme PETIT Claire née LEROY le 12/03/1980, IPP 8001234567
 45 ans, droitière, professeure des écoles. Vit à Arras avec son mari Paul et ses 2 enfants (12 ans et 9 ans).

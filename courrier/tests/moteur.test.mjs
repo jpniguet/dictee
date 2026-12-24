@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { analyse, moteur } from './commun.mjs';
+import { analyse, lex, moteur } from './commun.mjs';
+import { IDENTITES } from './identites.mjs';
 const { restituer, texteDe, nouveauRegistre } = moteur;
 const ID = { civilite: 'Mme', nom: 'PETIT', nomNaissance: 'Leroy', prenoms: 'Claire', ddn: '12/03/1980', entree: '04/02/2026', sortie: '09/02/2026', numeros: '8001234567' };
 
@@ -44,4 +45,13 @@ test('retour : balises abîmées, inconnues, doses fausses et réserves', () => 
   assert.equal(texteDe(s.segments), 'Le 05/02/2026 puis le [DATE_9]. Mme PETIT, 45 ans. Solumédrol 2 g/j, 0,45 g/L. [À COMPLÉTER : suivi]');
   assert.deepEqual([s.alertes.inconnues, s.alertes.nombres, s.alertes.aCompleter], [['DATE_9'], ['2 g'], ['suivi']]);
   assert.match(texteDe(s.reserve), /05\/02\/2026/);
+});
+for (const c of IDENTITES) test('repérage du patient : ' + c.nom, () => {
+  const r = moteur.detecterIdentite(c.docs.map((texte) => ({ texte })), lex, new Date(2026, 2, 15));
+  for (const [k, v] of Object.entries(c.attendu)) assert.equal(r[k], v, k);
+  assert.equal(r.entreeEstimee, !!c.estimee);
+});
+test('une période ancienne garde son année', () => {
+  const r = analyse('Hospitalisée en 2019 du 3 au 8 mars pour AIT.', ID);
+  assert.deepEqual(r.entrees.filter((e) => /^DATE_\d/.test(e.jeton)).map((e) => e.valeur), ['2019', '03/03/2019', '08/03/2019']);
 });

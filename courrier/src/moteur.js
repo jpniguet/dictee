@@ -223,7 +223,7 @@ function preparerIdentite(i) {
   const o = { civilite: i.civilite || '', nom: propre(i.nom), nomNaissance: propre(i.nomNaissance), prenom: propre(i.prenoms), ddn: lireDate(i.ddn), entree: lireDate(i.entree), sortie: lireDate(i.sortie) };
   o.numeros = propre(i.numeros).split(/[ ,;]+/).filter((x) => x.length >= 4);
   o.autres = (i.autres || '').normalize('NFC').split('\n').map((x) => x.trim()).filter(Boolean);
-  o.age = o.ddn && o.entree ? ageA(o.ddn, o.entree) : null;
+  o.age = o.ddn && o.entree ? ageA(o.ddn, o.entree) : i.age ?? null;
   if (o.age != null && (o.age < 0 || o.age > 125)) o.age = null;
   return o;
 }
@@ -338,7 +338,7 @@ function reperer(e, id, dec, lex, personnes) {
     const t = texte.slice(m.index, m.index + m[0].length);
     if (nomCommun && !/^\p{Lu}/u.test(t) && !(cle.includes('prenom') && debutPhrase(texte, m.index))) return;
     // Un nom qui est aussi un mot courant (« Petit », « Rose ») en début de phrase est ambigu.
-    if (nomCommun && !/^\p{Lu}{2}/u.test(t) && debutPhrase(texte, m.index) && !new RegExp(`(?:${CIVILITES}|m\\.?|patiente?|${id.prenom ? echap(plier(id.prenom)) : 'zz'}) *$`).test(plat.slice(0, m.index))) {
+    if (nomCommun && !/^\p{Lu}{2}/u.test(t) && debutPhrase(texte, m.index) && !new RegExp(`(?:${CIVILITES}|m\\.?|patiente?|noms?[^:\\n]{0,20}:|${id.prenom ? echap(plier(id.prenom)) : 'zz'}) *$`).test(plat.slice(0, m.index))) {
       const k = 'patient:' + norme(t);
       if (!dec.ignorer.has('oui:' + k)) return pose({ debut: m.index, fin: m.index + m[0].length, type: 'PATIENT', douteux: true, cleDoute: k, raison: 'Nom du patient ou mot courant ?' });
     }
@@ -460,7 +460,7 @@ function lireNom(texte, plat, deb, lex, strict) {
     } else if (PARTICULES.has(nw) || /^(d|l)['’]\p{Lu}/u.test(w)) {
       if (/^(d|l)['’]/i.test(w)) { if (!/^.['’]\p{Lu}/u.test(w)) break; fin = f; n++; }
       else {
-        const s = /^[ -]+(?:(?:de|du|des|la|le)[ -]+)?(\p{Lu}[\p{L}]+)/u.exec(texte.slice(f));
+        const s = /^[ -]+(?:(?:de|du|des|la|le|DE|DU|DES|LA|LE)[ -]+)?(\p{Lu}[\p{L}]+)/u.exec(texte.slice(f));
         if (!s || (n === 0 && !maj && strict) || (NON_NOMS.has(norme(s[1])) || HOPITAL.has(norme(s[1])))) break;
         if (n === 0 && /^(le|la|les|du|des)$/.test(nw) && lex.mots.has(norme(s[1])) && !lex.noms.has(norme(s[1]))) break;
         fin = -2;
@@ -624,13 +624,14 @@ function reperDates(e, id, pose) {
     const n = naiss(m), [j, mo] = [+m[1], +m[3]]; let a = annee(m[4], anRef); if (n.sansNote && m[4].length === 2 && a > anRef - 1) a -= 100;
     if (mo >= 1 && mo <= 12 && a > 1880 && a < 2100 && dateOk(a, mo, j)) met(m, { a, m: mo, j }, n);
   });
+  const ecriteAvant = (i) => { const x = /\b((?:19|20)\d{2})(?: *(?:,|du|le|au|et|-|\d{1,2}(?:er)?(?!\d)))* *$/.exec(plat.slice(Math.max(0, i - 40), i)); return x ? +x[1] : 0; };
   // « du 12 au 15 mars 2024 » : le premier jour hérite du mois.
   chaque(new RegExp(`(?<!\\d)(\\d{1,2})(?:er)?(?= *(?:au|et|ou|-|a) *(\\d{1,2})(?:er)? +(${RE_MOIS})(?: +(\\d{4}))?(?![a-z]))`, 'g'), plat, (m) => {
-    const j = +m[1], mo = numMois(m[3]), a = m[4] ? +m[4] : devinerAnnee(mo, j, ref); if (mo && j >= 1 && j < +m[2] && (!a || dateOk(a, mo, j))) met(m, { a, m: mo, j, sansAnnee: !m[4] });
+    const j = +m[1], mo = numMois(m[3]), av = ecriteAvant(m.index), a = m[4] ? +m[4] : av || devinerAnnee(mo, j, ref); if (mo && j >= 1 && j < +m[2] && (!a || dateOk(a, mo, j))) met(m, { a, m: mo, j, sansAnnee: !m[4] && !av });
   });
   chaque(new RegExp(`(?<!\\d)${JS}(\\d{1,2})(?:er)? *(${RE_MOIS})(?:,? +(\\d{4})|,? +(\\d{2})(?! *(?:h|:|ans?|mois|jours?|mg|%|\\d)))?(?![a-z\\d])`, 'g'), plat, (m) => {
-    const j = +m[1], mo = numMois(m[2]), an = m[3] || m[4], a = an ? annee(an, anRef) : devinerAnnee(mo, j, ref);
-    if (mo && j >= 1 && j <= 31 && (!a || dateOk(a, mo, j))) met(m, { a, m: mo, j, sansAnnee: !an }, naiss(m));
+    const j = +m[1], mo = numMois(m[2]), an = m[3] || m[4], av = an ? 0 : ecriteAvant(m.index), a = an ? annee(an, anRef) : av || devinerAnnee(mo, j, ref);
+    if (mo && j >= 1 && j <= 31 && (!a || dateOk(a, mo, j))) met(m, { a, m: mo, j, sansAnnee: !an && !av }, naiss(m));
   });
   chaque(new RegExp(`(?<![a-z])(${RE_MOIS}) *(\\d{4})(?!\\d)`, 'g'), plat, (m) => { const mo = numMois(m[1]), a = +m[2]; if (mo && a > 1880 && a < 2100) met(m, { a, m: mo }); });
   chaque(/(?<![\d/.,])(0?[1-9]|1[0-2])\/((?:19|20)\d{2})(?![\d/])/g, plat, (m) => met(m, { a: +m[2], m: +m[1] }));
@@ -642,7 +643,7 @@ function reperDates(e, id, pose) {
     const suite = /^ *(?::|- [a-z]|(?:a )?\d{1,2} ?h)/.test(plat.slice(m.index + m[0].length, m.index + m[0].length + 7));
     const zero = /^\D*\d{2}\/\d{2}$/.test(m[0]), ligne = /^[ •*-]*$/.test(plat.slice(debL, m.index));
     if (!fort && !zero && !(ligne && /^ *[:\-–(]/.test(plat.slice(m.index + m[0].length)))) return;
-    const a = devinerAnnee(mo, j, ref), d = { a, m: mo, j, sansAnnee: true }; if (a && !dateOk(a, mo, j)) return;
+    const an = ecriteAvant(m.index), a = an || devinerAnnee(mo, j, ref), d = { a, m: mo, j, sansAnnee: !an }; if (a && !dateOk(a, mo, j)) return;
     if (fort || ligne || (zero && suite)) met(m, d);
     else pose({ debut: m.index, fin: m.index + m[0].length, type: 'DATE', douteux: true, cleDoute: 'date:' + m[0], raison: 'Date ou score ?' });
   });
@@ -681,6 +682,170 @@ function reperAges(e, id, pose) {
     else pose({ ...x, type: 'AGE', cle: 'AGE:' + n, age: n });
   });
   if (id.age != null) chaque(new RegExp(`(?<![\\d.,/+-])${id.age}a(?![a-z\\d])`, 'g'), plat, (m) => pose({ debut: m.index, fin: m.index + m[0].length, type: 'PATIENT', cle: 'patient:age', jetonFixe: 'PATIENT_AGE', valeur: m[0] }));
+}
+
+/* ---------- Repérage de l'identité dans les notes ---------- */
+const PROCHES = "mari|epoux|(?<=\\bson |\\bl'|: |^)epouse|femme(?= +[a-z])|conjointe?|compagnon|compagne|concubine?|fils|filles?|mere|pere|parents?|freres?|soeurs?|enfants?|neveu|niece|cousine?|oncle|tante|grand-?(?:mere|pere)|belle-?(?:mere|soeur|fille)|beau-?(?:pere|frere|fils)|voisine?|amie?|collegue|tuteur|tutrice|curateur|curatrice|aidante?|bebe|nouveau-?ne";
+const DATE_LIBRE = `(?:\\d{4}-\\d{1,2}-\\d{1,2}|\\d{1,2}[/.-]\\d{1,2}(?:[/.-](?:\\d{4}|\\d{2}))?(?![\\d/])|\\d{1,2}(?:er)? (?:${RE_MOIS})(?: \\d{4})?)`;
+const JOUR_SEM = '(?:(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche) *)?';
+const ecrite = (d) => `${p2(d.j)}/${p2(d.m)}/${d.a}`;
+const casse = (s) => (/\p{Lu}/u.test(s) ? s : s.replace(/(^|[\s'’-])(\p{Ll})/gu, (_, a, b) => a + b.toUpperCase()));
+
+/**
+ * Cherche dans les notes l'identité du patient et les dates du séjour.
+ * Renvoie { civilite, nom, nomNaissance, prenoms, ddn, entree, sortie, numeros, age, entreeEstimee } ; '' si rien n'est trouvé.
+ */
+export function detecterIdentite(docs, lex, aujourdhui = new Date()) {
+  const T = docs.map((d) => (d.texte || '').normalize('NFC').replace(/\r\n?/g, '\n')).filter((t) => t.trim()).map((texte) => ({ texte, plat: plier(texte) }));
+  const r = { civilite: '', nom: '', nomNaissance: '', prenoms: '', ddn: '', entree: '', sortie: '', numeros: '', age: null, entreeEstimee: false };
+  if (!T.length) return r;
+
+  // Nom : chaque mention apporte des points selon son contexte.
+  const mentions = [];
+  const avantDe = (t, i, n = 34) => t.plat.slice(Math.max(t.plat.lastIndexOf('\n', i - 1) + 1, i - n), i);
+  const noter = (t, k, deb, base, civ) => {
+    const x = lireNom(t.texte, t.plat, deb, lex, false); if (!x) return null;
+    const jetons = x.texte.split(/\s+/).filter((w) => !/^\p{Lu}\.?$|^\p{Lu}\.?-?\p{Lu}\.$/u.test(w)); if (!jetons.length || jetons.every((w) => PARTICULES.has(norme(w)))) return null;
+    if (base < 4 && jetons.length === 1 && motSur(norme(jetons[0]), lex, false) && !lex.noms.has(norme(jetons[0])) && !lex.patronymes.has(norme(jetons[0]))) return null;
+    const av = avantDe(t, civ ? civ.index : deb), ap = t.plat.slice(x.fin, x.fin + 60).split('\n')[0]; let s = base;
+    if (/^[ ,(]*(?:[a-z'-]+ +){0,3}(?:nee?\b|ne\(e\)|ddn)/.test(ap)) s += 6;
+    if (/^[ ,(]*(?:agee? de )?\d{1,3} ?a(?:ns)?\b/.test(ap)) s += 5;
+    if (/^[ ,(:-]*(?:ipp|nip|\(?[fm]\)?[ ,-]+\d)/.test(ap)) s += 4;
+    if (/^[ ,(]*(?:l'|la |le |son |sa |une? )?(?:assistante?|infirmi|ide\b|ibode|as\b|ash\b|kine|ergo|ortho|psy|neuropsy|diet|secretaire|cadre|sage|interne|externe|medecin|pharmac|notaire|avocat|mandataire|tutrice|tuteur|curat|(?:${PROCHES})\b)/.test(ap)) s -= 9;
+    if (new RegExp(`(?:\\b(?:${PROCHES}|dr|pr|docteur|professeur|assistante?(?: sociale)?|aide(?: menagere| a domicile|-soignante)?|as|ide|kine|ergo|ortho|psychologue|cadre|interne|contact|prevenir|confiance|signe)\\b[^.;\\n]{0,10}|\\b(?:rdv|rencontrer|(?:appel|visite|courrier) (?:de|a)|vue? (?:avec|par)|avec|par|contactee?|appelee?)(?: +le| +la)? *:? *)$`).test(av)) s -= 9;
+    if (k === 0 && deb < 260) s += 2;
+    mentions.push({ jetons, s, civ: civ ? civ[1] : '', fin: x.fin, t }); return x;
+  };
+  T.forEach((t, k) => {
+    chaque(new RegExp(`(?<![a-z])(?:(${CIVILITES})\\b\\.? *|(m)\\. *)`, 'g'), t.plat, (m) => { m[1] = m[1] || m[2]; noter(t, k, m.index + m[0].length, 1, m); });
+    chaque(/(?<![\p{L}\d])(M) +(?=\p{Lu}{3})/gu, t.texte, (m) => noter(t, k, m.index + m[0].length, 1, m));
+    chaque(/(?<![a-z])(?:patiente?|identite|nom(?: *(?:,|\/|-|et)? *prenoms?)(?: du patient)?) *: *(?:(?:mme|mlle|mr|m\.|monsieur|madame) *)?/g, t.plat, (m) => noter(t, k, m.index + m[0].length, 7, null));
+    // « PETIT Claire, 45 ans », « Claire PETIT née le », sans civilité.
+    chaque(/(?<![\p{L}\d.'’-])\p{Lu}[\p{L}'’-]+(?: +\p{Lu}[\p{L}'’-]+){1,3}(?=[ ,(]*(?:\([FMH]\)[ ,]*)?(?:n[ée]e?\b|N[ÉE]E?\b|né\(e\)|DDN|ddn|IPP|(?:âgée? de )?\d{1,3} ?ans|(?:le )?\d{1,2}\/\d{1,2}\/(?:19|20)\d\d))/gu, t.texte, (m) => {
+      const mots = m[0].split(/\s+/).map(norme); if (!mots.some((w) => w.split('-').every((p) => lex.prenoms.has(p)))) return;
+      if (new RegExp(`(?:(?:${CIVILITES}|m|dr|pr)\\.?) *$`).test(avantDe(t, m.index))) return;
+      noter(t, k, m.index, 3, null);
+    });
+  });
+  const seuls = new Map(); for (const m of mentions) if (m.jetons.length === 1) seuls.set(norme(m.jetons[0]), (seuls.get(norme(m.jetons[0])) || 0) + 1);
+  const estPrenom = (w) => norme(w).split('-').every((p) => lex.prenoms.has(p)), estNom = (w) => lex.noms.has(norme(w)) || lex.patronymes.has(norme(w));
+  const couper = (j) => {
+    if (j.length === 1) return [j[0], ''];
+    const maj = j.filter((w) => /^\p{Lu}[\p{Lu}'’-]+$/u.test(w)); if (maj.length && maj.length < j.length) return [maj.join(' '), j.filter((w) => !maj.includes(w)).join(' ')];
+    for (const n of [1, 2]) { if (j.length <= n) break; if (seuls.has(norme(j.slice(-n).join(' ')))) return [j.slice(-n).join(' '), j.slice(0, -n).join(' ')]; if (seuls.has(norme(j.slice(0, n).join(' ')))) return [j.slice(0, n).join(' '), j.slice(n).join(' ')]; }
+    const p = j.map(estPrenom);
+    if (p[0] && !p[j.length - 1]) { let k = 1; while (k < j.length - 1 && p[k] && !PARTICULES.has(norme(j[k]))) k++; return [j.slice(k).join(' '), j.slice(0, k).join(' ')]; }
+    if (!p[0] && p[j.length - 1]) { let k = j.length - 1; while (k > 1 && p[k - 1] && !PARTICULES.has(norme(j[k - 1]))) k--; return [j.slice(0, k).join(' '), j.slice(k).join(' ')]; }
+    // Deux prénoms possibles : en capitales, le nom vient d'abord (étiquettes) ; sinon le prénom.
+    if (maj.length === j.length || (estNom(j[0]) && !estNom(j[j.length - 1]))) return [j[0], j.slice(1).join(' ')];
+    return [j[j.length - 1], j.slice(0, -1).join(' ')];
+  };
+  const groupes = new Map();
+  for (const m of mentions) {
+    const [nom, prenom] = couper(m.jetons), c = norme(nom).replace(/[\s'-]+/g, ' ');
+    const g = groupes.get(c) || { s: 0, noms: [], prenoms: new Map(), civ: {}, m: [], pour: 0, contre: 0, haut: 0 }; groupes.set(c, g);
+    // Une mention forte (« Mme X, 82 ans ») l'emporte sur dix mentions simples ; un proche homonyme ne pénalise pas.
+    if (m.s > 0) { g.pour++; g.haut = Math.max(g.haut, m.s); } else g.contre -= m.s;
+    g.s = g.haut * 2 + Math.min(g.pour, 4) - (g.haut < 4 ? g.contre / 2 : 0); g.m.push(m); if (m.s < 0) continue;
+    g.noms.push(nom); if (prenom) g.prenoms.set(prenom, (g.prenoms.get(prenom) || 0) + m.s);
+    if (m.civ) { const v = /^m(me|lle|le|adame|ademoiselle)/i.test(m.civ) ? 'Mme' : 'M.'; g.civ[v] = (g.civ[v] || 0) + Math.max(1, m.s); }
+  }
+  const etiquette = (re) => { for (const t of T) { re.lastIndex = 0; const m = re.exec(t.plat); if (m) { const x = lireNom(t.texte, t.plat, m.index + m[0].length, lex, false); if (x) return x.texte; } } return ''; };
+  const eNom = etiquette(/(?<![a-z])nom(?: (?:d'usage|usuel|marital|d'epouse|de famille|du patient))? *: */g), ePrenom = etiquette(/(?<![a-z])prenoms?(?: du patient)? *: */g);
+  const [meilleur] = [...groupes.values()].filter((g) => g.noms.length && g.s > 0).sort((a, b) => b.s - a.s);
+  const plusFort = (m) => [...m.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || '';
+  if (eNom && !/ /.test(eNom)) { r.nom = eNom; r.prenoms = ePrenom; } else if (eNom && ePrenom) { r.nom = eNom.replace(new RegExp(`\\s*${echap(ePrenom)}$`), ''); r.prenoms = ePrenom; }
+  const g = r.nom ? groupes.get(norme(r.nom).replace(/[\s'-]+/g, ' ')) : meilleur;
+  if (!r.nom && g) r.nom = g.noms.find((x) => /^\p{Lu}[\p{Lu}\s'’-]+$/u.test(x)) || g.noms.find((x) => /^\p{Lu}/u.test(x)) || g.noms[0];
+  if (g && !r.prenoms) r.prenoms = plusFort(g.prenoms) || ePrenom;
+  if (g) r.civilite = plusFort(new Map(Object.entries(g.civ)));
+  if (r.nom && !r.prenoms) for (const t of T) {
+    // « Kowalczyk Stanislas » ou « Stanislas Kowalczyk » ailleurs dans le dossier, hors proches.
+    const n = echap(plier(r.nom)); chaque(new RegExp(`(?<![a-z'-])(?:([a-z][a-z'-]+) +${n}|${n} +([a-z][a-z'-]+))(?![a-z'-])`, 'g'), t.plat, (m) => {
+      const w = m[1] || m[2], i = m.index + m[0].lastIndexOf(w); if (r.prenoms || !/^\p{Lu}/u.test(t.texte[i]) || /^(?:mme|mlle|mle|mr|dr|pr)$/.test(w) || !estPrenom(w) || new RegExp(`\\b(?:${PROCHES}|dr|pr)\\b[^.;\\n]{0,8}$`).test(avantDe(t, m.index))) return;
+      r.prenoms = t.texte.slice(i, i + w.length);
+    });
+  }
+
+  // Nom de naissance : « née LEROY », « LEROY épouse PETIT ».
+  for (const t of T) if (!r.nomNaissance) {
+    const e = /(?<![a-z])nom (?:de naissance|de jeune fille|patronymique) *: */.exec(t.plat); if (e) { const x = lireNom(t.texte, t.plat, e.index + e[0].length, lex, false); if (x) r.nomNaissance = x.texte.split(/\s+/)[0]; }
+    chaque(/(?<![a-z])nee +(?!le\b|en\b|a\b|vers\b|au\b|prematur|\d)/g, t.plat, (m) => {
+      if (r.nomNaissance || new RegExp(`\\b(?:${PROCHES})\\b[^.;\\n]{0,24}$`).test(avantDe(t, m.index))) return;
+      const x = lireNom(t.texte, t.plat, m.index + m[0].length, lex, false); if (x) r.nomNaissance = x.texte;
+    });
+    chaque(/(?<=[a-z]) +(?:epouse|ep\.?|veuve|vve) +(?=[a-z])/g, t.plat, (m) => {
+      if (r.nomNaissance) return; const gn = g && g.m.find((x) => x.t === t && x.fin === m.index), x = gn && lireNom(t.texte, t.plat, m.index + m[0].length, lex, false); if (!x) return;
+      const [nom, prenom] = couper(x.texte.split(/\s+/)); r.nomNaissance = r.nom; r.nom = nom; if (prenom) r.prenoms = prenom;
+    });
+  }
+  if (norme(r.nomNaissance) === norme(r.nom)) r.nomNaissance = '';
+  for (const c of ['nom', 'nomNaissance', 'prenoms']) r[c] = casse(r[c]);
+  const accord = g && g.m.map((m) => /^[ ,(]*(nee?)\b/.exec(m.t.plat.slice(m.fin, m.fin + 12))).find(Boolean);
+  if (!r.civilite && accord) r.civilite = accord[1] === 'nee' ? 'Mme' : 'M.';
+  if (!r.civilite || r.nomNaissance) {
+    const tout = T.map((t) => t.plat).join('\n'), n = (re) => (tout.match(re) || []).length;
+    const f = n(/\b(?:patiente|nee|hospitalisee|adressee|admise|droitiere|gauchere)\b/g), h = n(/\b(?:patient|ne le|hospitalise|adresse par|admis|droitier|gaucher)\b/g);
+    if (r.nomNaissance || f > h) r.civilite = 'Mme'; else if (h > f) r.civilite = 'M.';
+  }
+
+  // Âge écrit dans les notes.
+  const nomPlat = r.nom ? echap(plier(r.nom)) : 'zzzz';
+  for (const t of T) if (r.age == null) chaque(new RegExp(`(?:${nomPlat}[^.;\\n\\d]{0,40}|\\b(?:patiente?|homme|femme|monsieur|madame|jeune fille|garcon)(?: agee?)?(?: de)? +|(?:^|\\n) *(?:agee? de )?)(\\d{1,3}) ?a(?:ns)?\\b`, 'g'), t.plat, (m) => {
+    if (r.age == null && +m[1] <= 115 && !new RegExp(`\\b(?:${PROCHES})\\b`).test(m[0]) && !new RegExp(`\\b(?:${PROCHES})\\b[^.;\\n]{0,12}$`).test(avantDe(t, m.index))) r.age = +m[1];
+  });
+
+  // Dates. L'année manquante vient de la date complète la plus proche dans les notes.
+  const completes = []; for (const t of T) chaque(new RegExp(`(?<![\\d/.,])${DATE_LIBRE}`, 'g'), t.plat, (m) => { const d = lireDate(m[0].replace('1er', '1')); if (d && d.a >= 1900) completes.push(jours(d.a, d.m, d.j)); });
+  const auj = jours(aujourdhui.getFullYear(), aujourdhui.getMonth() + 1, aujourdhui.getDate()), haut = completes.filter((x) => x <= auj + 400).sort((a, b) => b - a)[0], recentes = completes.filter((x) => haut != null && haut - x <= 200);
+  const dater = (s) => {
+    let d = lireDate(s.replace('1er', '1')); if (d) return d;
+    const m = /^(\d{1,2})[/.-](\d{1,2})$/.exec(s), l = !m && new RegExp(`^(\\d{1,2})(?:er)? (${RE_MOIS})$`).exec(s); if (!m && !l) return null;
+    const j = +(m || l)[1], mo = m ? +m[2] : numMois(l[2]), an = aujourdhui.getFullYear(); if (mo < 1 || mo > 12) return null;
+    const ans = new Set([an, an - 1, ...recentes.flatMap((x) => { const a = new Date(x * 864e5).getUTCFullYear(); return [a - 1, a, a + 1]; })]);
+    const loin = (a) => { const x = jours(a, mo, j); return recentes.length ? Math.min(...recentes.map((y) => Math.abs(x - y))) : x > auj + 15 ? 9999 : auj - x; };
+    const [a] = [...ans].filter((x) => dateOk(x, mo, j)).sort((x, y) => loin(x) - loin(y)); return a ? { a, m: mo, j } : null;
+  };
+  const num = (d) => jours(d.a, d.m, d.j);
+  let ddn = null;
+  for (const t of T) chaque(new RegExp(`(?<![a-z])(?:nee?\\b|ne\\(e\\)|naissance|ddn)([^\\n\\d]{0,45})(${DATE_LIBRE})`, 'g'), t.plat, (m) => {
+    if (ddn || new RegExp(`\\b(?:${PROCHES})\\b[^.;\\n]{0,30}$`).test(avantDe(t, m.index, 44)) || /[.;]/.test(m[1])) return;
+    const d = lireDate(m[2].replace('1er', '1')); if (d && num(d) <= auj) ddn = d;
+  });
+  if (ddn && r.age > 60 && aujourdhui.getFullYear() - ddn.a < 27) ddn.a -= 100;
+  if (ddn) r.ddn = ecrite(ddn);
+
+  const LIEN = `(?:[ :=]|\\b(?:le|du|au|en|dans|via|depuis|service|neurologie|urgences?|sau|hospitalisation|hospitalier|programmee?|prevue?|notre|unite|date|ce|jour)\\b)*`;
+  const entrees = [], sorties = [], tetes = [];
+  const voir = (liste, motif, s, refus) => { for (const t of T) chaque(new RegExp(`(?<![a-z])(?:${motif})${LIEN}${JOUR_SEM}(${DATE_LIBRE})(?: *(?:au|-|jusqu'au) *${JOUR_SEM}(${DATE_LIBRE}))?`, 'g'), t.plat, (m) => {
+    if (refus && refus.test(avantDe(t, m.index))) return; const d = dater(m[1]); if (!d || (ddn && num(d) === num(ddn))) return;
+    liste.push({ d, s }); if (m[2]) { const f = dater(m[2]); if (f) sorties.push({ d: f, s: s - 1, de: num(d) }); }
+  }); };
+  const passe = /(?:examen|bilan|traitement|ttt|ordonnance|biologie|precedente|derniere|antecedents?|atcd)[^.;\n]{0,24}$/;
+  voir(entrees, "date d'entree|date d'admission|date d'hospitalisation", 9); voir(entrees, 'entree?e?', 7, /(?:examen|bilan|traitement|ttt|ordonnance|biologie|sortie|date)[^.;\n]{0,14}$/);
+  voir(entrees, 'hospitalisee?|admise?|admission|prise? en charge|sejour|hospitalisation', 5, passe); voir(entrees, 'transferee?|arrivee?|accueillie?|mutee?', 4, passe);
+  voir(sorties, 'date de sortie', 9); voir(sorties, 'sort(?:ie?)?|sortante?|rad|retour a domicile|fin de sejour', 7, /(?:date|traitement|ttt|ordonnance|entree)[^.;\n]{0,10}$/);
+  for (const t of T) chaque(new RegExp(`(?:^|\\n|transmissions? *(?:ide|as)? *:|[.;] )[ •*-]*${JOUR_SEM}(${DATE_LIBRE})(?= *(?:[:,(–-]|\\d{1,2} ?h|a \\d|[a-z]))([^\\n]{0,60})`, 'g'), t.plat, (m) => {
+    const d = dater(m[1]); if (!d || (ddn && num(d) === num(ddn))) return; tetes.push(d);
+    if (/^[ :–-]*(?:\d{1,2} ?h ?\d{0,2}[ :–-]*)?(?:accueil|entree|arrivee|admission|admise?|accueillie?)\b/.test(m[2])) entrees.push({ d, s: 6 });
+    if (/^[ :–-]*(?:\d{1,2} ?h ?\d{0,2}[ :–-]*)?(?:sortie|sort\b|sortante?|transfert|transferee?|rad\b|retour a domicile|depart)/.test(m[2])) sorties.push({ d, s: 5 });
+  });
+  const dernier = Math.max(...tetes.map(num), -1e9);
+  for (const x of entrees) if (dernier > -1e9 && dernier - num(x.d) > 150) x.s -= 5;
+  let entree = entrees.sort((a, b) => b.s - a.s || num(b.d) - num(a.d))[0]?.d;
+  if (!entree && tetes.length) {
+    // À défaut, première date de la série la plus récente en tête de ligne.
+    const s = tetes.map((d) => ({ d, n: num(d) })).filter((x) => x.n <= auj + 15).sort((a, b) => b.n - a.n); let k = 0; while (s[k + 1] && s[k].n - s[k + 1].n <= 10) k++;
+    if (s[k]) { entree = s[k].d; r.entreeEstimee = true; }
+  }
+  if (entree) {
+    r.entree = ecrite(entree); const n = num(entree);
+    const s = sorties.filter((x) => num(x.d) >= n && num(x.d) - n <= 250 && (x.de == null || x.de === n)).sort((a, b) => b.s - a.s || num(b.d) - num(a.d))[0]; if (s) r.sortie = ecrite(s.d);
+  }
+  else if (sorties.length) r.sortie = ecrite(sorties.sort((a, b) => b.s - a.s || num(b.d) - num(a.d))[0].d);
+  const nums = new Set(); for (const t of T) chaque(/\b(?:ipp|nip|nda|iep|n° ?(?:de )?(?:dossier|sejour|patient|venue)|numero (?:de )?(?:dossier|sejour|patient)) *(?:n°)? *[:=]? *([a-z]{0,3}\d{4,18})(?!\d)/g, t.plat, (m) => nums.add(t.texte.slice(m.index + m[0].length - m[1].length, m.index + m[0].length)));
+  r.numeros = [...nums].join(', ');
+  return r;
 }
 
 /* ---------- Texte à transmettre ---------- */

@@ -98,7 +98,7 @@ def frequences(debut, fin):
     return {norme(m.group(1)): float(m.group(2)) for m in re.finditer(r'value: "([^"]+)",\s*freq: ([\d.e-]+)', t)}
 
 
-PAS_PRENOM = set("""mari fils femme homme mai janvier avril sang soins saint sainte dit dite maire papa son man dame lien long laid franc constant amer conception ascension
+PAS_PRENOM = set("""mme mlle mle mrs monsieur madame docteur mari fils femme homme mai janvier avril sang soins saint sainte dit dite maire papa son man dame lien long laid franc constant amer conception ascension
   assomption colportage teinturerie poissonnerie tonnellerie matelassier indivision croix arcade robe brune brunette moche avoue esprit sage prince petit blanc
   roux paris cannes lourdes nadir alpha engin junior sultan islam ramadan cerise orange neige fleur parfait juste urbain modeste clair romaine roman milan
   loup ours pape barbe tara venant bienvenu bienvenue gentil sait mile argentine harmonie innocent fortune conseil divers autre""".split())

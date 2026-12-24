@@ -40,7 +40,7 @@ nav button[aria-current=step]{color:var(--encre);border-bottom-color:var(--accen
 nav .pastille{display:inline-block;margin-left:6px;padding:0 7px;border-radius:9px;background:var(--m-doute);color:var(--encre);font-size:12px;font-weight:600}
 main{padding:20px clamp(14px,3vw,36px) 48px;max-width:1500px;margin:auto}
 .grille{display:grid;gap:18px;align-items:start}
-@media(min-width:960px){#e1 .grille{grid-template-columns:330px minmax(0,1fr)}#e2 .grille{grid-template-columns:minmax(0,1fr) 390px}#e3 .grille{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
+@media(min-width:960px){#e2 .grille{grid-template-columns:minmax(0,1fr) 390px}#e3 .grille{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
   #e2 aside{position:sticky;top:14px;max-height:calc(100vh - 28px);overflow:auto}}
 .carte{background:var(--carte);border:1px solid var(--trait);border-radius:8px;padding:18px;min-width:0}
 aside .carte+.carte{margin-top:18px}
@@ -80,6 +80,8 @@ table{border-collapse:collapse;width:100%}
 .constats{list-style:none;margin:0 0 14px;padding:0}.constats>li{padding:7px 0 7px 14px;border-left:4px solid var(--trait);margin-bottom:6px}
 .constats .erreur{border-color:var(--erreur)}.constats .alerte{border-color:var(--alerte)}.constats .bon{border-color:var(--bon)}
 details summary{cursor:pointer;color:var(--accent)}
+#resume p{margin:0 0 4px}#resume .manque{border-left:4px solid var(--alerte);padding-left:10px;margin:8px 0}
+#corriger{margin-top:10px}#corriger .champs{margin-top:12px}
 #info{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--encre);color:var(--carte);padding:10px 16px;border-radius:6px;max-width:90vw;z-index:20}
 </style>
 </head>
@@ -91,36 +93,20 @@ details summary{cursor:pointer;color:var(--accent)}
     <input type="file" id="fichier" accept=".json" hidden>
   </div>
   <nav aria-label="Étapes">
-    <button data-etape="1">1. Dossier</button>
+    <button data-etape="1">1. Notes</button>
     <button data-etape="2">2. Contrôle<span class="pastille" id="pastille" hidden></span></button>
     <button data-etape="3">3. Courrier</button>
   </nav>
 </header>
 <main>
-  <section id="e1"><div class="grille">
+  <section id="e1">
     <div class="carte">
-      <h2>Patient</h2>
-      <div class="champs" id="identite">
-        <label>Civilité<select name="civilite"><option value=""></option><option>Mme</option><option>M.</option></select></label>
-        <label>Date de naissance<input name="ddn" placeholder="12/03/1980" autocomplete="off"></label>
-        <label class="large">Nom<input name="nom" autocomplete="off" spellcheck="false"></label>
-        <label class="large">Nom de naissance, si différent<input name="nomNaissance" autocomplete="off" spellcheck="false"></label>
-        <label class="large">Prénom<input name="prenoms" autocomplete="off" spellcheck="false"></label>
-        <label>Entrée<input name="entree" placeholder="04/02/2026" autocomplete="off"></label>
-        <label>Sortie<input name="sortie" placeholder="10/02/2026" autocomplete="off"></label>
-        <label class="large">IPP, numéro de séjour<input name="numeros" autocomplete="off" spellcheck="false"></label>
-        <label class="large">Autres mots à masquer, un par ligne<textarea name="autres" rows="3" spellcheck="false"></textarea></label>
-      </div>
-      <p class="aide" style="margin-top:12px">La date d'entrée sert de J0 : Claude verra les délais, pas les dates.</p>
+      <h2>Notes du séjour</h2>
+      <p class="aide" style="margin:-6px 0 14px">Collez les notes telles quelles. Le nom du patient, ses dates et ses numéros sont repérés dans le texte : il n'y a rien à saisir.</p>
+      <div id="docs"></div>
+      <div class="barre" style="margin:0"><button id="ajouter">Ajouter un document</button><button class="nu" id="exemple">Charger un exemple fictif</button><button class="fort pousse" id="lancer">Pseudonymiser</button></div>
     </div>
-    <div>
-      <div class="carte">
-        <h2>Documents du séjour</h2>
-        <div id="docs"></div>
-        <div class="barre" style="margin:0"><button id="ajouter">Ajouter un document</button><button class="nu" id="exemple">Charger un exemple fictif</button><button class="fort pousse" id="lancer">Pseudonymiser</button></div>
-      </div>
-    </div>
-  </div></section>
+  </section>
 
   <section id="e2" hidden><div class="grille">
     <div class="carte">
@@ -132,6 +118,22 @@ details summary{cursor:pointer;color:var(--accent)}
       <div class="vue" id="vue"></div>
     </div>
     <aside>
+      <div class="carte"><h2>Patient repéré</h2>
+        <div id="resume"></div>
+        <details id="corriger"><summary>Corriger ou compléter</summary>
+          <div class="champs" id="identite">
+            <label>Civilité<select name="civilite"><option value=""></option><option>Mme</option><option>M.</option></select></label>
+            <label>Date de naissance<input name="ddn" placeholder="12/03/1980" autocomplete="off"></label>
+            <label class="large">Nom<input name="nom" autocomplete="off" spellcheck="false"></label>
+            <label class="large">Prénom<input name="prenoms" autocomplete="off" spellcheck="false"></label>
+            <label class="large">Nom de naissance, si différent<input name="nomNaissance" autocomplete="off" spellcheck="false"></label>
+            <label>Entrée<input name="entree" placeholder="04/02/2026" autocomplete="off"></label>
+            <label>Sortie<input name="sortie" placeholder="10/02/2026" autocomplete="off"></label>
+            <label class="large">IPP, numéro de séjour<input name="numeros" autocomplete="off" spellcheck="false"></label>
+            <label class="large">Autres mots à masquer, un par ligne<textarea name="autres" rows="2" spellcheck="false"></textarea></label>
+          </div>
+          <button class="nu" id="reprendre" hidden>Revenir au repérage automatique</button>
+        </details></div>
       <div class="carte"><h2 id="titreDoutes">À vérifier</h2><div id="doutes"></div></div>
       <div class="carte"><h2>Correspondances</h2><p class="aide" style="margin-bottom:8px">La colonne de droite est ce qui apparaîtra dans le courrier.</p>
         <label class="aide">Dates dans le courrier<select id="formatDate" style="margin:3px 0 10px"><option value="numerique">12/03/2026</option><option value="lettres">12 mars 2026</option></select></label>
